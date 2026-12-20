@@ -1,0 +1,12 @@
+config:
+  homelab:clusterName: kofu
+  homelab:clusterVip: 10.0.1.200
+  homelab:gateway: 10.0.1.1
+  homelab:nodes:
+    - name: gamingpc
+      mac: "d8:bb:c1:06:64:d6"
+      ip: 10.0.1.210
+  cloudflare:apiToken:
+    secure: AAABACBCArNFaF/2xomg2Ky70o79BvWwCdjGmHbiAga026Ov94+RfsLPv/WCHI2E7y2wCrJ89itPql5pzVTKXRHOptSD7Wi6JjZ23+n8uaN65gHSIw==
+  homelab:cloudflareAccountId: ddd66280f8d373a97fa4ba2ff541b0c9
+  homelab:cloudflareZoneId: 38914ceacedf01c3cd2bd39956049f26
