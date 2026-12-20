@@ -22,6 +22,11 @@ func main() {
 			return err
 		}
 
+		certManager, err := deployCertManager(ctx, k8sProvider)
+		if err != nil {
+			return err
+		}
+
 		cnpg, err := deployCNPG(ctx, k8sProvider)
 		if err != nil {
 			return err
@@ -32,6 +37,7 @@ func main() {
 		}
 
 		_ = cnpg
+		_ = certManager
 		return nil
 	})
 }
