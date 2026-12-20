@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi/config"
 	"github.com/pulumiverse/pulumi-talos/sdk/go/talos/client"
@@ -16,7 +17,7 @@ type Node struct {
 	IP   string `json:"ip"`
 }
 
-func createTalosCluster(ctx *pulumi.Context) (*cluster.Kubeconfig, error) {
+func createTalosCluster(ctx *pulumi.Context) (*kubernetes.Provider, error) {
 	cfg := config.New(ctx, "")
 	clusterName := cfg.Require("clusterName")
 	clusterVIP := cfg.Require("clusterVip")
@@ -37,6 +38,14 @@ func createTalosCluster(ctx *pulumi.Context) (*cluster.Kubeconfig, error) {
 			"machine": map[string]any{
 				"install": map[string]any{
 					"disk": "/dev/nvme0n1",
+				},
+				"kubelet": map[string]any{
+					"extraMounts": []map[string]any{{
+						"destination": "/var/local-path-provisioner",
+						"type":        "bind",
+						"source":      "/var/local-path-provisioner",
+						"options":     []string{"bind", "rshared", "rw"},
+					}},
 				},
 			},
 			"cluster": map[string]any{
@@ -134,5 +143,8 @@ func createTalosCluster(ctx *pulumi.Context) (*cluster.Kubeconfig, error) {
 
 	ctx.Export("kubeconfig", pulumi.ToSecret(kubeconfig.KubeconfigRaw))
 	ctx.Export("talosconfig", pulumi.ToSecret(talosconfig.TalosConfig()))
-	return kubeconfig, nil
+
+	return kubernetes.NewProvider(ctx, "talos", &kubernetes.ProviderArgs{
+		Kubeconfig: kubeconfig.KubeconfigRaw,
+	})
 }

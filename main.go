@@ -4,7 +4,7 @@ import "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
 
 func main() {
 	pulumi.Run(func(ctx *pulumi.Context) error {
-		kubeconfig, err := createTalosCluster(ctx)
+		k8sProvider, err := createTalosCluster(ctx)
 		if err != nil {
 			return err
 		}
@@ -14,6 +14,24 @@ func main() {
 			return err
 		}
 
-		return deployCloudflared(ctx, kubeconfig, tunnel)
+		if err := deployLocalPathProvisioner(ctx, k8sProvider); err != nil {
+			return err
+		}
+
+		if err := deployCeph(ctx, k8sProvider); err != nil {
+			return err
+		}
+
+		cnpg, err := deployCNPG(ctx, k8sProvider)
+		if err != nil {
+			return err
+		}
+
+		if err := deployCloudflared(ctx, k8sProvider, tunnel); err != nil {
+			return err
+		}
+
+		_ = cnpg
+		return nil
 	})
 }

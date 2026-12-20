@@ -7,26 +7,17 @@ import (
 	helmv4 "github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes/helm/v4"
 	metav1 "github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes/meta/v1"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
-	"github.com/pulumiverse/pulumi-talos/sdk/go/talos/cluster"
 )
 
-func deployCloudflared(ctx *pulumi.Context, kubeconfig *cluster.Kubeconfig, tunnel *cloudflare.ZeroTrustTunnelCloudflared) error {
+func deployCloudflared(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, tunnel *cloudflare.ZeroTrustTunnelCloudflared) error {
 	token := cloudflare.GetZeroTrustTunnelCloudflaredTokenOutput(ctx, cloudflare.GetZeroTrustTunnelCloudflaredTokenOutputArgs{
 		AccountId: tunnel.AccountId,
 		TunnelId:  tunnel.ID(),
 	})
 
-	k8s, err := kubernetes.NewProvider(ctx, "talos", &kubernetes.ProviderArgs{
-		Kubeconfig: kubeconfig.KubeconfigRaw,
-	})
-	if err != nil {
-		return err
-	}
-	opts := pulumi.Provider(k8s)
-
 	ns, err := corev1.NewNamespace(ctx, "cloudflared", &corev1.NamespaceArgs{
 		Metadata: &metav1.ObjectMetaArgs{Name: pulumi.String("cloudflared")},
-	}, opts)
+	}, pulumi.Provider(k8sProvider))
 	if err != nil {
 		return err
 	}
@@ -46,6 +37,6 @@ func deployCloudflared(ctx *pulumi.Context, kubeconfig *cluster.Kubeconfig, tunn
 				"tag": pulumi.String("2026.12.2"),
 			},
 		},
-	}, opts)
+	}, pulumi.Provider(k8sProvider))
 	return err
 }
