@@ -16,6 +16,9 @@
             cp ${pulumi}/bin/* $out/bin/
             cp ${pulumiPackages.pulumi-go}/bin/* $out/bin/
           '')
+          crd2pulumi
+          kubernetes-helm
+          yq-go
         ];
       };
     };

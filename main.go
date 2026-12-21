@@ -36,8 +36,10 @@ func main() {
 			return err
 		}
 
-		_ = cnpg
-		_ = certManager
+		if err := deployTeleport(ctx, k8sProvider, cnpg, certManager); err != nil {
+			return err
+		}
+
 		return nil
 	})
 }
