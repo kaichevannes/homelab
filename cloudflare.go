@@ -16,11 +16,8 @@ func createCloudflareTunnel(ctx *pulumi.Context) (*cloudflare.ZeroTrustTunnelClo
 		return nil, err
 	}
 
-	zoneID := zone.Id
-	accountID := zone.Account.Id
-
 	tunnel, err := cloudflare.NewZeroTrustTunnelCloudflared(ctx, "homelab", &cloudflare.ZeroTrustTunnelCloudflaredArgs{
-		AccountId: pulumi.String(accountID),
+		AccountId: pulumi.String(zone.Account.Id),
 		Name:      pulumi.String("homelab"),
 		ConfigSrc: pulumi.String("cloudflare"),
 	})
@@ -29,7 +26,7 @@ func createCloudflareTunnel(ctx *pulumi.Context) (*cloudflare.ZeroTrustTunnelClo
 	}
 
 	_, err = cloudflare.NewZeroTrustTunnelCloudflaredConfig(ctx, "homelab", &cloudflare.ZeroTrustTunnelCloudflaredConfigArgs{
-		AccountId: pulumi.String(accountID),
+		AccountId: pulumi.String(zone.Account.Id),
 		TunnelId:  tunnel.ID(),
 		Config: &cloudflare.ZeroTrustTunnelCloudflaredConfigConfigArgs{
 			Ingresses: cloudflare.ZeroTrustTunnelCloudflaredConfigConfigIngressArray{
@@ -51,7 +48,7 @@ func createCloudflareTunnel(ctx *pulumi.Context) (*cloudflare.ZeroTrustTunnelClo
 	}
 
 	_, err = cloudflare.NewDnsRecord(ctx, "teleport", &cloudflare.DnsRecordArgs{
-		ZoneId:  pulumi.String(zoneID),
+		ZoneId:  pulumi.String(zone.Id),
 		Name:    pulumi.String("teleport.kofu.sh"),
 		Type:    pulumi.String("CNAME"),
 		Content: pulumi.Sprintf("%s.cfargotunnel.com", tunnel.ID()),

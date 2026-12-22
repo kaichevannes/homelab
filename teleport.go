@@ -306,6 +306,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 		Values: pulumi.Map{
 			"clusterName":       pulumi.String("teleport.kofu.sh"),
+			"kubeClusterName":   pulumi.String("kofu"),
 			"proxyListenerMode": pulumi.String("multiplex"),
 			"service": pulumi.Map{
 				"type": pulumi.String("ClusterIP"),
