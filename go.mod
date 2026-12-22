@@ -6,6 +6,7 @@ require (
 	github.com/blang/semver v3.5.1+incompatible
 	github.com/pulumi/pulumi-cloudflare/sdk/v6 v6.25.0
 	github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.2
+	github.com/pulumi/pulumi-terraform-provider/sdks/go/teleport/v19 v19.0.0-00010101000000-000000000000
 	github.com/pulumi/pulumi/sdk/v3 v3.279.0
 	github.com/pulumiverse/pulumi-talos/sdk v0.8.1
 )
@@ -120,3 +121,5 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	lukechampine.com/frand v1.5.1 // indirect
 )
+
+replace github.com/pulumi/pulumi-terraform-provider/sdks/go/teleport/v19 => ./sdks/teleport

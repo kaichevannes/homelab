@@ -1,6 +1,13 @@
 package main
 
 import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"time"
+
 	"github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes"
 	corev1 "github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes/core/v1"
 	helmv4 "github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes/helm/v4"
@@ -11,16 +18,18 @@ import (
 	certmanagerv1 "homelab/sdks/certmanager/kubernetes/cert_manager/v1"
 	cnpgv1 "homelab/sdks/cnpg/kubernetes/postgresql/v1"
 	objectbucketv1alpha1 "homelab/sdks/rook/kubernetes/objectbucket/v1alpha1"
+
+	"github.com/pulumi/pulumi-terraform-provider/sdks/go/teleport/v19/teleport"
 )
 
-func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg, certManager *helmv4.Chart) error {
+func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg, certManager *helmv4.Chart) (*teleport.Provider, error) {
 	ns, err := corev1.NewNamespace(ctx, "teleport", &corev1.NamespaceArgs{
 		Metadata: &metav1.ObjectMetaArgs{
 			Name: pulumi.String("teleport"),
 		},
 	}, pulumi.Provider(k8sProvider))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	selfSigned, err := certmanagerv1.NewIssuer(ctx, "teleport-selfsigned", &certmanagerv1.IssuerArgs{
@@ -33,7 +42,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider), pulumi.DependsOn([]pulumi.Resource{certManager}))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	caCert, err := certmanagerv1.NewCertificate(ctx, "teleport-pg-ca", &certmanagerv1.CertificateArgs{
@@ -53,7 +62,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	caIssuer, err := certmanagerv1.NewIssuer(ctx, "teleport-pg-ca-issuer", &certmanagerv1.IssuerArgs{
@@ -68,7 +77,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	serverCert, err := certmanagerv1.NewCertificate(ctx, "teleport-pg-server", &certmanagerv1.CertificateArgs{
@@ -93,7 +102,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	replicationCert, err := certmanagerv1.NewCertificate(ctx, "teleport-pg-replication", &certmanagerv1.CertificateArgs{
@@ -112,7 +121,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	_, err = certmanagerv1.NewCertificate(ctx, "teleport-pg-client", &certmanagerv1.CertificateArgs{
@@ -131,7 +140,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	var nodes []Node
@@ -194,7 +203,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider), pulumi.DependsOn([]pulumi.Resource{cnpg}))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	auditDB, err := cnpgv1.NewDatabase(ctx, "teleport-audit", &cnpgv1.DatabaseArgs{
@@ -212,7 +221,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	bucket, err := objectbucketv1alpha1.NewObjectBucketClaim(ctx, "teleport-recordings", &objectbucketv1alpha1.ObjectBucketClaimArgs{
@@ -226,10 +235,68 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 		},
 	}, pulumi.Provider(k8sProvider))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	_, err = helmv4.NewChart(ctx, "teleport", &helmv4.ChartArgs{
+	botJSON, err := json.Marshal(map[string]any{
+		"kind":    "bot",
+		"version": "v1",
+		"metadata": map[string]any{
+			"name": "pulumi",
+		},
+		"spec": map[string]any{
+			"roles": []string{"terraform-provider"},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	tokenJSON, err := json.Marshal(map[string]any{
+		"kind":    "token",
+		"version": "v2",
+		"metadata": map[string]any{
+			"name": "pulumi-esc",
+		},
+		"spec": map[string]any{
+			"roles":       []string{"Bot"},
+			"bot_name":    "pulumi",
+			"join_method": "generic_oidc",
+			"generic_oidc": map[string]any{
+				"issuer":   "https://api.pulumi.com/oidc/v2",
+				"audience": "teleport.kofu.sh",
+				"allow_any": []map[string]any{
+					{
+						"conditions": []map[string]any{
+							{
+								"attribute": "sub",
+								"eq": map[string]any{
+									"value": "pulumi:org:459f3d42-0a5b-4574-b370-c80e6ff12e34:env:b0e2c8d1-751f-40d9-9fa8-31d65604579b",
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	startupCM, err := corev1.NewConfigMap(ctx, "teleport-startup", &corev1.ConfigMapArgs{
+		Metadata: &metav1.ObjectMetaArgs{
+			Namespace: ns.Metadata.Name(),
+		},
+		Data: pulumi.StringMap{
+			"resources.yaml": pulumi.String(string(botJSON) + "\n---\n" + string(tokenJSON)),
+		},
+	}, pulumi.Provider(k8sProvider))
+	if err != nil {
+		return nil, err
+	}
+
+	teleportCluster, err := helmv4.NewChart(ctx, "teleport", &helmv4.ChartArgs{
 		Name:      pulumi.String("teleport"),
 		Chart:     pulumi.String("teleport-cluster"),
 		Version:   pulumi.String("19.0.3"),
@@ -253,6 +320,11 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 			"highAvailability": pulumi.Map{
 				"replicaCount": pulumi.Int(min(replicas, 2)),
 			},
+			"authentication": pulumi.Map{
+				"type":          pulumi.String("github"),
+				"connectorName": pulumi.String("github"),
+				"localAuth":     pulumi.Bool(false),
+			},
 			"auth": pulumi.Map{
 				"teleportConfig": pulumi.Map{
 					"teleport": pulumi.Map{
@@ -266,6 +338,7 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 						},
 					},
 				},
+				"extraArgs": pulumi.ToStringArray([]string{"--apply-on-startup=/etc/teleport-startup/resources.yaml"}),
 				"extraEnv": pulumi.Array{
 					pulumi.Map{
 						"name": pulumi.String("AWS_ACCESS_KEY_ID"),
@@ -294,6 +367,10 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 							"defaultMode": pulumi.Int(0400),
 						},
 					},
+					pulumi.Map{
+						"name":      pulumi.String("startup"),
+						"configMap": pulumi.Map{"name": startupCM.Metadata.Name()},
+					},
 				},
 				"extraVolumeMounts": pulumi.Array{
 					pulumi.Map{
@@ -301,9 +378,67 @@ func deployTeleport(ctx *pulumi.Context, k8sProvider *kubernetes.Provider, cnpg,
 						"mountPath": pulumi.String("/etc/pg-client"),
 						"readOnly":  pulumi.Bool(true),
 					},
+					pulumi.Map{
+						"name":      pulumi.String("startup"),
+						"mountPath": pulumi.String("/etc/teleport-startup"),
+						"readOnly":  pulumi.Bool(true),
+					},
+				},
+			},
+			"proxy": pulumi.Map{
+				"teleportConfig": pulumi.Map{
+					"proxy_service": pulumi.Map{
+						"proxy_protocol_allow_downgrade": pulumi.Bool(true),
+					},
 				},
 			},
 		},
 	}, pulumi.Provider(k8sProvider), pulumi.DependsOn([]pulumi.Resource{pgCluster, auditDB, bucket}))
-	return err
+
+	tbotConfig, err := json.Marshal(map[string]any{
+		"version":      "v2",
+		"proxy_server": "teleport.kofu.sh:443",
+		"oneshot":      true,
+		"onboarding": map[string]any{
+			"join_method": "generic_oidc",
+			"token":       "pulumi-esc",
+			"generic_oidc": map[string]any{
+				"command": []string{"pulumi", "env", "open", "kofu/teleport/kofu", "teleport.oidcToken", "--format", "string"},
+			},
+		},
+		"storage": map[string]any{
+			"type": "memory",
+		},
+		"services": []map[string]any{
+			{
+				"type": "identity",
+				"destination": map[string]any{
+					"type": "directory",
+					"path": ".tbot",
+				},
+			},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	identityPath := teleportCluster.Resources.ApplyT(func(_ []any) (string, error) {
+		var out []byte
+		var err error
+		for range 30 {
+			cmd := exec.Command("tbot", "start")
+			cmd.Env = append(os.Environ(), "TBOT_CONFIG="+base64.StdEncoding.EncodeToString(tbotConfig))
+			if out, err = cmd.CombinedOutput(); err == nil {
+				return ".tbot/identity", nil
+			}
+			time.Sleep(10 * time.Second)
+		}
+		return "", fmt.Errorf("tbot: %w\n%s", err, out)
+	}).(pulumi.StringOutput)
+
+	return teleport.NewProvider(ctx, "teleport", &teleport.ProviderArgs{
+		Addr:             pulumi.String("teleport.kofu.sh:443"),
+		IdentityFilePath: identityPath,
+	})
 }

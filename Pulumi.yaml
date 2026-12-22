@@ -5,3 +5,10 @@ config:
   pulumi:tags:
     value:
       pulumi:template: go
+packages:
+  teleport:
+    source: terraform-provider
+    version: 1.5.1
+    parameters:
+      - terraform.releases.teleport.dev/gravitational/teleport
+      - 19.0.3

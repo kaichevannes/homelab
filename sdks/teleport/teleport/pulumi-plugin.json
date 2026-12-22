@@ -1,0 +1,10 @@
+{
+  "resource": true,
+  "name": "terraform-provider",
+  "version": "1.5.1",
+  "parameterization": {
+    "name": "teleport",
+    "version": "19.0.3",
+    "value": "eyJyZW1vdGUiOnsidXJsIjoidGVycmFmb3JtLnJlbGVhc2VzLnRlbGVwb3J0LmRldi9ncmF2aXRhdGlvbmFsL3RlbGVwb3J0IiwidmVyc2lvbiI6IjE5LjAuMyJ9fQ=="
+  }
+}

@@ -36,7 +36,12 @@ func main() {
 			return err
 		}
 
-		if err := deployTeleport(ctx, k8sProvider, cnpg, certManager); err != nil {
+		teleportProvider, err := deployTeleport(ctx, k8sProvider, cnpg, certManager)
+		if err != nil {
+			return err
+		}
+
+		if err := createTeleportResources(ctx, teleportProvider); err != nil {
 			return err
 		}
 

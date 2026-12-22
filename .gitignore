@@ -1,4 +1,2 @@
-/proxmox/*.tfstate
-/proxmox/*.tfstate.*
-/proxmox/.terraform/
-/proxmox/*.tfvars
+.tbot/
+

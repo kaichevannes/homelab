@@ -3,13 +3,21 @@ package main
 import (
 	"github.com/pulumi/pulumi-cloudflare/sdk/v6/go/cloudflare"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
-	"github.com/pulumi/pulumi/sdk/v3/go/pulumi/config"
 )
 
 func createCloudflareTunnel(ctx *pulumi.Context) (*cloudflare.ZeroTrustTunnelCloudflared, error) {
-	cfg := config.New(ctx, "")
-	accountID := cfg.Require("cloudflareAccountId")
-	zoneID := cfg.Require("cloudflareZoneId")
+	zone, err := cloudflare.LookupZone(ctx, &cloudflare.LookupZoneArgs{
+		Filter: &cloudflare.GetZoneFilter{
+			Name:  pulumi.StringRef("kofu.sh"),
+			Match: "all",
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	zoneID := zone.Id
+	accountID := zone.Account.Id
 
 	tunnel, err := cloudflare.NewZeroTrustTunnelCloudflared(ctx, "homelab", &cloudflare.ZeroTrustTunnelCloudflaredArgs{
 		AccountId: pulumi.String(accountID),
