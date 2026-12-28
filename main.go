@@ -45,6 +45,15 @@ func main() {
 			return err
 		}
 
+		kubevirt, err := deployKubeVirt(ctx, k8sProvider)
+		if err != nil {
+			return err
+		}
+
+		if err := createRexVM(ctx, k8sProvider, teleportProvider, kubevirt); err != nil {
+			return err
+		}
+
 		return nil
 	})
 }
